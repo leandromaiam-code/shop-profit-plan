@@ -1,6 +1,6 @@
 # The method
 
-Adapted by Leandro Maia from his course on simple, profitable finance for small business owners.
+Adapted by Leandro Mallet from his course on simple, profitable finance for small business owners.
 
 ## Three pillars
 

@@ -22,4 +22,4 @@ python scripts/test_analyze.py
 
 `analyze(rows, info, ...)` returns a plain dictionary, so it can also sit behind an app.
 
-The sample data is synthetic. The method comes from Leandro Maia's finance course for small business owners.
+The sample data is synthetic. The method comes from Leandro Mallet's finance course for small business owners.
