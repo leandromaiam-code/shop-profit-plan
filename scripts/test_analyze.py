@@ -69,6 +69,41 @@ def test_steady_decline():
     h = run(shop(tea=lambda w: 5 + w, weeks=12))["headline"]                                      # 16 a day down to 5
     assert h["kind"] == "steady_decline" and h["weekly_units_before"] == 58 and h["weekly_units_now"] == 26
 
+def test_ways_for_a_loss():
+    w = run(shop(honey=lambda w: (100, 120) if w < 4 else (100, 80)))["headline"]["ways"]
+    assert w["volume"]["works_now"] is False
+    assert w["cost"] == {"stop_losing_at": 100, "back_to_before_at": 80}
+    assert [s["price"] for s in w["price"]["steps"]] == [120, 132, 140]                            # break-even, +10%, target
+    assert w["price"]["steps"][0]["units_per_week_needed"] is None
+    assert w["price"]["steps"][1]["units_per_week_needed"] == 20                                   # 240 a week / 12
+    assert w["price"]["steps"][2]["units_per_week_needed"] == 12 == w["price"]["units_per_week_now"]
+
+def test_ways_for_a_decline_start_with_volume():
+    w = run(shop(tea=lambda w: 5 + w, weeks=12))["headline"]["ways"]
+    assert w["volume"]["works_now"] and w["volume"]["goal_units_per_week"] == 58
+    assert w["price"]["needed_without_volume"] == 29.85                                           # 8 x 58 / 26 + 12
+    assert w["discount_10pct"] == {"left_per_unit": 6, "extra_units_pct_to_break_even": 33.33}
+
+def test_volume_can_replace_price():
+    w = run(shop(oil=lambda w, d: (60, 50) if w < 4 else (60, 40)))["headline"]["ways"]
+    assert w["volume"]["units_per_week_now"] == 20 and w["volume"]["units_per_week_needed"] == 40  # half the margin, twice the units
+
+def test_contribution_is_the_goal():
+    t = shop(honey=lambda w: (100, 120) if w < 4 else (100, 80))
+    c = run(t)["contribution"]                                    # oil 400 + tea 320 a week, honey 240 before and -240 now
+    assert (c["per_week_now"], c["per_week_before"], c["goal_per_week"], c["gap_per_week"]) == (480, 960, 960, 480)
+    assert c["by_product"][-1] == {"product": "عسل", "per_week_now": -240, "per_week_before": 240}
+
+def test_contribution_goal_with_fixed_costs():
+    r = run(shop(), fixed_monthly=5200, profit=0.10)
+    c = r["contribution"]
+    assert c["break_even_per_week"] == 1200 and c["per_week_now"] == 960
+    assert c["goal_per_week"] == 1200 + 0.15 * r["data"]["weekly_revenue"]
+
+def test_more_revenue_can_mean_less_money():
+    c = run(shop(oil=lambda w, d: (90, 85) if w < 4 else (60, 40)))["contribution"]
+    assert c["per_week_now"] < c["per_week_before"]               # 90 sells for more than 60, but leaves 5 instead of 20
+
 def test_bait_is_respected():
     r = run(shop(honey=lambda w: (100, 120)), bait=["عسل"])
     assert r["headline"] is None and "on purpose" in r["limits"][0]

@@ -7,6 +7,8 @@ It leads with one action ("Honey is losing money: its cost rose from 80 to 120 a
 - Arabic or English headers, Arabic digits, CSV or XLSX.
 - The arithmetic is done in code, not by the model.
 - It tells apart a cost that rose from a price that fell, so the owner knows which one to fix.
+- The goal is the money left per week (absolute contribution margin), not revenue.
+- It compares three roads, price, cost and volume, and gives a goal for each: "at 258 you need 57 a week, at 284 you need 27".
 - It stops and asks when the sheet is doubtful, for example when the cost column holds line totals.
 
 ## Install

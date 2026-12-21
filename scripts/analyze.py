@@ -6,7 +6,7 @@ python analyze.py sales.csv [--json] [--variable-pct 12] [--fixed-monthly 30000]
 
 CSV needs only the standard library. XLSX needs openpyxl.
 """
-import argparse, csv, io, json, re, sys
+import argparse, csv, io, json, math, re, sys
 from collections import defaultdict
 from datetime import date, datetime, timedelta
 from statistics import median
@@ -26,6 +26,8 @@ DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹٫٬", "01234567
 WINDOW_WEEKS = 4
 CHANGE = 0.05          # a cost or price move smaller than 5% is noise
 MATERIAL = 0.01        # leaks below 1% of weekly revenue are not worth the owner's week
+STEP = 0.10            # raise a price 5% to 10% at a time
+SAFETY = 0.05          # safety factor in the contribution goal, as a share of sales
 TIERS = {"loss": 1, "leak": 2, "opportunity": 3, "cash": 4}
 
 
@@ -162,6 +164,43 @@ def r2(x):
     return None if x is None else round(x, 2)
 
 
+def price_path(price, target, cost, variable, weekly_goal, floor=None):
+    """Price steps up to target, and the weekly units each step needs to reach the contribution goal."""
+    steps, p = [], price
+    while p < target - 0.005 and len(steps) < 12:
+        p = floor if floor and p < floor else min(p * (1 + STEP), target)
+        left = p * (1 - variable) - cost
+        steps.append({"price": r2(p), "left_per_unit": r2(left),
+                      "units_per_week_needed": math.ceil(weekly_goal / left - 1e-6) if left > 0.01 else None})
+    return steps
+
+
+def contribution(rows, weeks, weeks_available, variable, fixed_monthly, profit, weekly_revenue):
+    """The money left after variable costs, per week: (price - variable costs) x units, summed over the shop."""
+    compare = weeks_available >= 2 * weeks
+    totals = {}
+    for r in rows:
+        if r["cost"] and r["week"] < 2 * weeks:
+            t = totals.setdefault(r["key"], {"product": r["product"], "now": 0.0, "before": 0.0})
+            t["now" if r["week"] < weeks else "before"] += (r["price"] * (1 - variable) - r["cost"]) * r["qty"] / weeks
+    now, before = sum(t["now"] for t in totals.values()), sum(t["before"] for t in totals.values())
+    products = sorted(totals.values(), key=lambda t: -t["now"])
+    out = {"per_week_now": r2(now), "per_week_before": r2(before) if compare else None,
+           "by_product": [{"product": t["product"], "per_week_now": r2(t["now"]),
+                           "per_week_before": r2(t["before"]) if compare else None} for t in products]}
+    if fixed_monthly is not None:
+        month = 52 / 12
+        out["break_even_per_week"] = r2(fixed_monthly / month)
+        if profit is not None:
+            out["goal_per_week"] = r2(fixed_monthly / month + (profit + SAFETY) * weekly_revenue)
+            out["goal_parts"] = {"bills": r2(fixed_monthly / month), "profit_wanted": r2(profit * weekly_revenue),
+                                 "safety_5pct_of_sales": r2(SAFETY * weekly_revenue)}
+            out["gap_per_week"] = r2(max(0, out["goal_per_week"] - now))
+    elif compare and before > now:
+        out["goal_per_week"], out["gap_per_week"] = r2(before), r2(before - now)
+    return out
+
+
 def analyze(rows, info, variable=0.0, fixed_monthly=None, profit=None, bait=()):
     out = {"status": "ok", "headline": None, "next": [], "limits": [], "data": {}}
     if info.get("missing_columns"):
@@ -216,6 +255,17 @@ def analyze(rows, info, variable=0.0, fixed_monthly=None, profit=None, bait=()):
         products[r["key"]].append(r)
     findings, no_cost = [], []
 
+    def volume_first(price, cost, now_units, goal_units):
+        """The unit still earns, so the goal is units. Shows what the other two roads would take."""
+        left = price * (1 - variable) - cost
+        cheaper = price * (1 - STEP) * (1 - variable) - cost
+        return {"contribution": {"per_week_now": r2(left * now_units), "goal_per_week": r2(left * goal_units)},
+                "volume": {"works_now": True, "units_per_week_now": r2(now_units), "goal_units_per_week": r2(goal_units),
+                           "left_per_unit": r2(left)},
+                "price": {"needed_without_volume": r2((left * goal_units / now_units + cost) / (1 - variable)) if now_units > 0 else None},
+                "discount_10pct": {"left_per_unit": r2(cheaper),
+                                   "extra_units_pct_to_break_even": r2(100 * (left / cheaper - 1)) if cheaper > 0.01 else None}}
+
     for key, all_rows in products.items():
         now = [r for r in all_rows if r["week"] < weeks]
         sold = [r for r in now if r["qty"] > 0]
@@ -263,11 +313,22 @@ def analyze(rows, info, variable=0.0, fixed_monthly=None, profit=None, bait=()):
             if intentional:
                 out["limits"].append(f"{name} is sold below cost on purpose. It costs {r2(-sum(left(r) * r['qty'] for r in bad) / span)} a week.")
                 continue
+            ways = {"cost": {"stop_losing_at": r2(price * (1 - variable))},
+                    "volume": {"works_now": False, "why": "each extra sale adds to the loss until price or cost is fixed"}}
+            if before:
+                weeks_before = [w for w in order if w not in run][:WINDOW_WEEKS]
+                units_before = sum(r["qty"] for w in weeks_before for r in by_week[w]) / len(weeks_before)
+                old_left = old_price * (1 - variable) - old_cost
+                goal = max(0, old_left * units_before)
+                ways["cost"]["back_to_before_at"] = r2(price * (1 - variable) - old_left)
+                ways["contribution"] = {"per_week_now": r2(sum(left(r) * r["qty"] for r in bad) / span), "goal_per_week": r2(goal)}
+                ways["price"] = {"units_per_week_now": r2(sum(r["qty"] for r in bad) / span),
+                                 "steps": price_path(price, max(restore, cost / (1 - variable)), cost, variable, goal, cost / (1 - variable))}
             add("below_cost", "loss", -sum(left(r) * r["qty"] for r in bad) / span, bad,
                 cause=cause, unit_price=r2(price), unit_cost=r2(cost), lost_per_unit=r2(cost - price * (1 - variable)),
                 previous_price=r2(old_price), previous_cost=r2(old_cost), weeks_in_a_row=len(run), since=str(min(r["date"] for r in bad)),
                 break_even_price=r2(cost / (1 - variable)), price_to_restore=r2(restore), minimum_price=r2(cost * markup) if markup else None,
-                few_sales=len(bad) < 3)
+                few_sales=len(bad) < 3, ways=ways)
             continue
         if intentional:
             continue
@@ -280,26 +341,44 @@ def analyze(rows, info, variable=0.0, fixed_monthly=None, profit=None, bait=()):
             c1, c0, p1, p0 = avg(latest, "cost"), avg(older, "cost"), avg(latest, "price"), avg(older, "price")
             squeeze = (c1 - c0) - max(0, p1 - p0)
             if c1 > c0 * (1 + CHANGE) and squeeze > 0 and squeeze * units_week >= MATERIAL * weekly_revenue:
+                old_left, new_left = p0 * (1 - variable) - c0, p1 * (1 - variable) - c1
+                target, goal = p1 + squeeze / (1 - variable), old_left * units_week
+                ways = {"contribution": {"per_week_now": r2(new_left * units_week), "goal_per_week": r2(goal)},
+                        "cost": {"back_to_before_at": r2(c1 - squeeze)},
+                        "price": {"units_per_week_now": r2(units_week), "steps": price_path(p1, target, c1, variable, goal)},
+                        "volume": {"works_now": True, "units_per_week_now": r2(units_week),
+                                   "units_per_week_needed": math.ceil(goal / new_left - 1e-6) if new_left > 0.01 else None}}
                 add("cost_not_passed_on", "leak", squeeze * units_week, latest, unit_price=r2(p1), unit_cost=r2(c1),
-                    previous_price=r2(p0), previous_cost=r2(c0), price_to_recover=r2(p1 + squeeze / (1 - variable)))
+                    previous_price=r2(p0), previous_cost=r2(c0), price_to_recover=r2(target), ways=ways)
                 continue
         usual = median([r["price"] for r in costed])
         cut = [r for r in costed if r["price"] < usual * (1 - CHANGE)]
         leak = sum((usual - r["price"]) * r["qty"] for r in cut) / weeks
         if cut and leak >= MATERIAL * weekly_revenue:
+            full = [r for r in costed if r["price"] >= usual * (1 - CHANGE)]
+            per_sale = lambda rs: sum(left(r) * r["qty"] for r in rs) / len(rs) if rs else None
             add("discount_leak", "leak", leak, cut, usual_price=r2(usual), average_discounted_price=r2(avg(cut, "price")),
-                sales_discounted_pct=r2(100 * len(cut) / len(costed)))
+                sales_discounted_pct=r2(100 * len(cut) / len(costed)),
+                ways={"volume": {"left_per_sale_discounted": r2(per_sale(cut)), "left_per_sale_full_price": r2(per_sale(full)),
+                                 "discount_paid_off": bool(full) and per_sale(cut) >= per_sale(full)}})
             continue
         if markup and price < cost * markup * (1 - CHANGE):
+            goal, now_left = (cost * markup * (1 - variable) - cost) * units_week, price * (1 - variable) - cost
+            ways = {"contribution": {"per_week_now": r2(now_left * units_week), "goal_per_week": r2(goal)},
+                    "cost": {"right_at": r2(price / markup)},
+                    "price": {"units_per_week_now": r2(units_week), "steps": price_path(price, cost * markup, cost, variable, goal)},
+                    "volume": {"works_now": True, "units_per_week_now": r2(units_week),
+                               "units_per_week_needed": math.ceil(goal / now_left - 1e-6) if now_left > 0.01 else None}}
             add("below_minimum_price", "opportunity", (cost * markup - price) * units_week * (1 - variable), costed,
-                unit_price=r2(price), unit_cost=r2(cost), minimum_price=r2(cost * markup))
+                unit_price=r2(price), unit_cost=r2(cost), minimum_price=r2(cost * markup), ways=ways)
             continue
         if weeks == WINDOW_WEEKS:
             this = sum(r["qty"] for r in now if r["week"] == 0)
             usual_units = sum(r["qty"] for r in now if r["week"] > 0) / (weeks - 1)
             lost = (usual_units - this) * (price * (1 - variable) - cost)
             if usual_units >= 5 and this < 0.6 * usual_units and lost >= MATERIAL * weekly_revenue:
-                add("slowing_down", "opportunity", lost, now, units_this_week=r2(this), usual_weekly_units=r2(usual_units))
+                add("slowing_down", "opportunity", lost, now, units_this_week=r2(this), usual_weekly_units=r2(usual_units),
+                    ways=volume_first(price, cost, this, usual_units))
                 continue
         if weeks_available >= 2 * WINDOW_WEEKS:
             start = min(weeks_available, 3 * WINDOW_WEEKS) - WINDOW_WEEKS      # a month, two months ago at most
@@ -309,7 +388,8 @@ def analyze(rows, info, variable=0.0, fixed_monthly=None, profit=None, bait=()):
             lost = (before_units - now_units) * (price * (1 - variable) - cost)
             if before_units >= 5 and now_units < 0.7 * before_units and lost >= MATERIAL * weekly_revenue:
                 add("steady_decline", "opportunity", lost, now, weekly_units_now=r2(now_units), weekly_units_before=r2(before_units),
-                    compared_with=f"{min(r['date'] for r in base)} to {max(r['date'] for r in base)}")
+                    compared_with=f"{min(r['date'] for r in base)} to {max(r['date'] for r in base)}",
+                    ways=volume_first(price, cost, now_units, before_units))
                 continue
         stocked = [r for r in all_rows if r["stock"] is not None]
         if stocked and units_week > 0:
@@ -333,11 +413,14 @@ def analyze(rows, info, variable=0.0, fixed_monthly=None, profit=None, bait=()):
         out["limits"].append("Taxes, card fees, commission and delivery were not informed, so what is left per sale is smaller than shown.")
     if fixed_monthly is None:
         out["limits"].append("Rent and salaries were not informed, so this is not the shop's final profit.")
+    else:
+        out["limits"].append("The goal is only right if the fixed costs include everything: rent, salaries, the owner's own salary, energy, internet, accounting.")
     if weeks_available < 5:
         out["limits"].append(f"Only {weeks_available} week(s) of sales, so older prices and costs may be unknown.")
     out["headline"] = findings[0] if findings else None
     out["next"] = findings[1:4]
     out["other_findings"] = max(0, len(findings) - 4)
+    out["contribution"] = contribution(rows, weeks, weeks_available, variable, fixed_monthly, profit, weekly_revenue)
     if markup:
         out["pricing"] = {"fixed_pct": r2(100 * fixed_pct), "markup": r2(markup)}
     return out
