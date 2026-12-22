@@ -48,7 +48,13 @@ Lead with one action. Keep the proof ready for when they ask.
 
 For one product, use only `ways.contribution`. Its goal is what that product left before the problem started, which can be an earlier period than the shop's four weeks (`since`, `compared_with`). Do not mix the two.
 
-Price, cost and volume are three roads to the same goal. Each finding brings the numbers for the others in `ways`. Choose one as the action. The others wait in OPTIONS.
+Price, cost and volume are three roads to the same goal. Each finding brings the numbers for the others in `ways`. **The action is `best_action`.** The script picks the first move the owner controls today that leaves more money than now, with the smallest price jump that really earns. Bigger steps come after the customers answer. Do not swap it for a softer one. The others wait in OPTIONS.
+
+Always say why it is worth the risk, from the same field:
+- `still_better_than_today_if_sales_fall_by_pct`: "even if you sell a third less, you end up with more than today". At 100: "any sale at this price is better than today".
+- `if_it_does_not_sell`: the way out, when the customer does not accept the price and the supplier does not lower the cost.
+
+What the sheet cannot show is how customers will react. So the action is the best bet with this data, checked after one week, never a certainty.
 
 | Situation | Start with | Why |
 |---|---|---|
@@ -58,7 +64,7 @@ Price, cost and volume are three roads to the same goal. Each finding brings the
 | Discounts | Keep only those that pay off | `discount_paid_off` says if the bigger basket made up for the lower price |
 | The shop is under its goal (`contribution.gap_per_week`) | The product chosen by "Order of priority" below | Give the goal in money left per week, then turn it into units or price for that product |
 
-- **Price goes up 5% to 10% at a time**, in `price.steps`. The only bigger jump is the first one, out of the loss. Move up one step, watch the sales for a week or two, then decide the next.
+- **Price goes up 5% to 10% at a time**, in `price.steps`. The only bigger jump is the first one: out of the loss and into the first price that earns. Move up one step, watch the sales for a week or two, then decide the next.
 - **Each step comes with its volume goal** (`units_per_week_needed`), the units that bring the same money left as before. "At 258 you need 57 a week, at 284 you need 27." This goes in OPTIONS, so the owner can pick the pair the shop can reach.
 - **A volume goal needs a way to get there.** Name one lever from `references/method.md`: win back old customers, a second item in the basket, a better place on the shelf, a pack. Never answer with a general discount: `extra_units_pct_to_break_even` shows how much more it must sell only to stay level.
 - **If the product is hard to sell at the right price**, improve how it is sold and shown before lowering the price.
@@ -74,7 +80,7 @@ The owner reads this standing at the till. It must be clear in ten seconds, with
 <Product> <is losing money / is selling less / is too cheap>.
 <The reason in one sentence, with two numbers at most.>
 
-This week: <one action, one number>.
+This week: <best_action, one number>. <Why it is worth the risk.>
 Next week: <what to look at, and what to do then>.
 
 Why it matters: <product> used to leave <goal> a week. Now it <leaves / takes out> <now>.
@@ -96,7 +102,7 @@ NOT SEEN   each item in `limits`
 
 How to write it:
 
-- **At most 60 words** in the short answer, short sentences, everyday words.
+- **At most 70 words** in the short answer, short sentences, everyday words.
 - **One action.** The second road, the later price steps and the shop goal belong in OPTIONS and SHOP.
 - **"Why it matters" depends on the finding.** The template fits a loss, a cost increase and falling sales. For a price below target: "it leaves 200 a week and could leave 350". For discounts: "discounts take 190 a week". For idle stock: "you have 4,000 sitting on the shelf". For a loss with no earlier price or cost: only what it takes out now.
 - **Talk about things, not measures**: "you pay 120 and sell at 100", not "unit cost" or "margin". "What it leaves you", not "contribution".
@@ -108,10 +114,10 @@ How to write it:
 
 - **One action first.** Everything else waits until the owner asks.
 - **Name the product and the money.** Row numbers are evidence. They never go in the short answer.
-- **Say which one to fix.** Use `cause`: when the cost rose, the action is the first price step, and the supplier goes in OPTIONS with the cost to ask for (`cost.back_to_before_at`); when the price fell, the action is to undo the cut. When it is `unknown`, say so.
+- **Say which one to fix.** Use `cause`: when the cost rose, the action is the new price, and next week's line brings the supplier, with the cost to ask for (`also_ask_supplier_for_cost`); when the price fell, the action is to undo the cut. When it is `unknown`, say so.
 - **No accounting words** with the owner. Say "what is left after the cost", not "contribution margin"; say "money left", which is never the same as sales.
 - **Never claim real profit** when variable or fixed costs are missing. Name only what is missing, for example "before card fees and delivery".
-- **A price is a proposal.** Below `break_even_price` every sale loses money, so it is the floor, not the goal. The destination is the last of `price.steps`: `price_to_restore`, which brings back what the owner used to keep. When there is no earlier price or cost, the destination is `minimum_price`. When `minimum_price` is higher than the last step, mention it only as the price that also pays the product's full share of the bills. For a loss, the action is the first step (stop losing today), and you name the next one. When there is no destination, give only the floor and say it leaves nothing. Tell the owner to test it. What the customer accepts decides the final price.
+- **A price is a proposal.** Below `break_even_price` every sale loses money, so it is the floor, not the goal. The destination is the last of `price.steps`: `price_to_restore`, which brings back what the owner used to keep. When there is no earlier price or cost, the destination is `minimum_price`. When `minimum_price` is higher than the last step, mention it only as the price that also pays the product's full share of the bills. For a loss, the action is the first step that earns, not the break-even price, which leaves nothing. When there is no destination, give only the floor and say it leaves nothing. Tell the owner to test it. What the customer accepts decides the final price.
 - **Goals must be reachable.** Up to about a quarter more units than today is reachable in a few weeks. Above that, say it is a stretch; at double or more, say it is out of reach and point to the next step.
 - **Never promise a result.** `weekly_impact` is what the problem costs at today's volume, not a forecast. A goal is a target, not a promise.
 - **If nothing is wrong, say so.** Do not invent a problem. Suggest one growth lever from the reference.

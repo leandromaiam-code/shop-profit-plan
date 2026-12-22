@@ -8,8 +8,9 @@ The answer is short enough to read at the till:
 Honey is losing money.
 You pay 120 for a jar and sell it at 100.
 
-This week: sell it at 120.
-Next week: if it still sells, go up to 130.
+This week: sell it at 135. Any sale at that price is better than today.
+Next week: if it sells, keep going up to 140. If not, ask the supplier
+for 80 again, or stop buying it.
 
 Why it matters: honey used to leave you 250 a week. Now it takes out 245.
 ```

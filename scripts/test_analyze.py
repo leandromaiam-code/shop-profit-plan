@@ -104,6 +104,24 @@ def test_more_revenue_can_mean_less_money():
     c = run(shop(oil=lambda w, d: (90, 85) if w < 4 else (60, 40)))["contribution"]
     assert c["per_week_now"] < c["per_week_before"]               # 90 sells for more than 60, but leaves 5 instead of 20
 
+def test_best_action_earns_instead_of_breaking_even():
+    b = run(shop(honey=lambda w: (100, 120) if w < 4 else (100, 80)))["headline"]["best_action"]
+    assert (b["do"], b["to"], b["next_price"], b["also_ask_supplier_for_cost"]) == ("raise_price", 132, 140, 80)
+    assert b["left_per_week_now"] == -240 and b["left_per_week_if_sales_stay"] == 144            # 12 jars x 12
+    assert b["still_better_than_today_if_sales_fall_by_pct"] == 100
+
+def test_best_action_without_history():
+    b = run(shop(honey=lambda w: (100, 120), weeks=4))["headline"]["best_action"]
+    assert b["to"] == 132 and b["next_price"] is None
+
+def test_best_action_shows_how_many_sales_can_be_lost():
+    b = run(shop(oil=lambda w, d: (60, 50) if w < 4 else (60, 40)))["headline"]["best_action"]
+    assert b["to"] == 66 and b["still_better_than_today_if_sales_fall_by_pct"] == 37              # 10 left becomes 16
+
+def test_best_action_for_falling_sales_keeps_the_price():
+    b = run(shop(tea=lambda w: 5 + w, weeks=12))["headline"]["best_action"]
+    assert b["do"] == "sell_more" and b["keep_price"] and b["first_goal"] == 33 and b["units_goal"] == 58
+
 def test_bait_is_respected():
     r = run(shop(honey=lambda w: (100, 120)), bait=["عسل"])
     assert r["headline"] is None and "on purpose" in r["limits"][0]

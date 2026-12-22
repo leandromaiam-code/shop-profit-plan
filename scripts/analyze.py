@@ -175,6 +175,44 @@ def price_path(price, target, cost, variable, weekly_goal, floor=None):
     return steps
 
 
+def best_action(f, variable):
+    """The first move the owner controls today that leaves more money than now, and how wrong it can go."""
+    kind, ways = f["kind"], f.get("ways", {})
+    if kind in ("below_cost", "cost_not_passed_on", "below_minimum_price"):
+        cost, now_left = f["unit_cost"], f["unit_price"] * (1 - variable) - f["unit_cost"]
+        steps = [s["price"] for s in ways.get("price", {}).get("steps", [])]
+        if kind == "below_cost":
+            # The break-even price leaves nothing, so any sale at the next step beats it.
+            earning = [p for p in steps if p * (1 - variable) - cost > 0.01]
+            price = earning[0] if earning else f["break_even_price"] * (1 + STEP)
+        else:
+            price = steps[0] if steps else None
+        if not price:
+            return None
+        left, units = price * (1 - variable) - cost, f["units_per_week"]
+        after = [p for p in steps if p > price]
+        keep = max(0.0, now_left / left)
+        out = {"do": "raise_price", "from": f["unit_price"], "to": r2(price), "left_per_unit": r2(left),
+               "left_per_week_now": r2(now_left * units), "left_per_week_if_sales_stay": r2(left * units),
+               "still_better_than_today_if_sales_fall_by_pct": math.floor(100 * (1 - keep)),
+               "next_price": after[0] if after else None,
+               "also_ask_supplier_for_cost": ways.get("cost", {}).get("back_to_before_at") or ways.get("cost", {}).get("right_at")}
+        if kind == "below_cost":
+            out["if_it_does_not_sell"] = "stop buying it: with no sales the loss is zero, which is better than today"
+        return out
+    if kind in ("steady_decline", "slowing_down"):
+        v = ways["volume"]
+        return {"do": "sell_more", "keep_price": True, "units_now": v["units_per_week_now"], "units_goal": v["goal_units_per_week"],
+                "first_goal": math.ceil(min(v["goal_units_per_week"], max(v["units_per_week_now"] * 1.25, v["units_per_week_now"] + 1))),
+                "left_per_week_now": ways["contribution"]["per_week_now"], "left_per_week_at_goal": ways["contribution"]["goal_per_week"]}
+    if kind == "discount_leak":
+        paid = ways["volume"]["discount_paid_off"]
+        return {"do": "keep_discount_for_bigger_baskets" if paid else "stop_discount", "sell_at": f["usual_price"],
+                "gain_per_week_if_sales_stay": 0 if paid else f["weekly_impact"]}
+    if kind == "idle_stock":
+        return {"do": "stop_buying", "until_days_of_stock": 30, "cash_freed": f["cash_stuck"]}
+
+
 def contribution(rows, weeks, weeks_available, variable, fixed_monthly, profit, weekly_revenue):
     """The money left after variable costs, per week: (price - variable costs) x units, summed over the shop."""
     compare = weeks_available >= 2 * weeks
@@ -280,7 +318,7 @@ def analyze(rows, info, variable=0.0, fixed_monthly=None, profit=None, bait=()):
         left = lambda r: r["price"] * (1 - variable) - r["cost"]
 
         def add(kind, tier, impact, used, **extra):
-            findings.append({"kind": kind, "tier": tier, "product": name, "weekly_impact": r2(impact), **extra,
+            findings.append({"kind": kind, "tier": tier, "product": name, "weekly_impact": r2(impact), "units_per_week": r2(units_week), **extra,
                              "evidence": {"sales": len(used), "units": r2(sum(r["qty"] for r in used)),
                                           "from": str(min(r["date"] for r in used)), "to": str(max(r["date"] for r in used)),
                                           "rows": sorted(r["row"] for r in used)}})
@@ -297,6 +335,7 @@ def analyze(rows, info, variable=0.0, fixed_monthly=None, profit=None, bait=()):
             else:
                 break
         intentional = key in baits
+        units_week = sum(r["qty"] for r in costed) / weeks
 
         if run and run[0] < weeks:
             bad = [r for w in run for r in by_week[w]]
@@ -334,7 +373,6 @@ def analyze(rows, info, variable=0.0, fixed_monthly=None, profit=None, bait=()):
             continue
 
         price, cost = avg(costed, "price"), avg(costed, "cost")
-        units_week = sum(r["qty"] for r in costed) / weeks
         latest = by_week[order[0]]
         older = [r for w in order if w >= max(1, weeks) for r in by_week[w]] or [r for w in order[1:] for r in by_week[w]]
         if older:
@@ -417,6 +455,8 @@ def analyze(rows, info, variable=0.0, fixed_monthly=None, profit=None, bait=()):
         out["limits"].append("The goal is only right if the fixed costs include everything: rent, salaries, the owner's own salary, energy, internet, accounting.")
     if weeks_available < 5:
         out["limits"].append(f"Only {weeks_available} week(s) of sales, so older prices and costs may be unknown.")
+    for f in findings:
+        f["best_action"] = best_action(f, variable)
     out["headline"] = findings[0] if findings else None
     out["next"] = findings[1:4]
     out["other_findings"] = max(0, len(findings) - 4)
