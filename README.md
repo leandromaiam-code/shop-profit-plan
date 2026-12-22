@@ -2,7 +2,19 @@
 
 An agent skill that reads a small shop's sales sheet and answers one question: **what should the owner do this week to protect profit?**
 
-It leads with one action ("Honey is losing money: its cost rose from 80 to 120 and the price stayed at 100") and keeps the evidence underneath.
+The answer is short enough to read at the till:
+
+```
+Honey is losing money.
+You pay 120 for a jar and sell it at 100.
+
+This week: sell it at 120.
+Next week: if it still sells, go up to 130.
+
+Why it matters: honey used to leave you 250 a week. Now it takes out 245.
+```
+
+The proof, the other options and the next problem come when the owner asks.
 
 - Arabic or English headers, Arabic digits, CSV or XLSX.
 - The arithmetic is done in code, not by the model.
