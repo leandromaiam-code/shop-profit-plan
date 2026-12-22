@@ -109,6 +109,7 @@ def test_best_action_earns_instead_of_breaking_even():
     assert (b["do"], b["to"], b["next_price"], b["also_ask_supplier_for_cost"]) == ("raise_price", 132, 140, 80)
     assert b["left_per_week_now"] == -240 and b["left_per_week_if_sales_stay"] == 144            # 12 jars x 12
     assert b["still_better_than_today_if_sales_fall_by_pct"] == 100
+    assert b["if_it_does_not_sell"]["ask_first"]                                                  # never an order to drop it
 
 def test_best_action_without_history():
     b = run(shop(honey=lambda w: (100, 120), weeks=4))["headline"]["best_action"]
@@ -158,7 +159,7 @@ def test_markup():
 def test_idle_stock():
     t = [r + ([500] if i else ["المخزون"]) for i, r in enumerate(shop())]
     r = run(t)
-    assert r["headline"]["kind"] == "idle_stock"
+    assert r["headline"]["kind"] == "idle_stock" and r["headline"]["best_action"]["ask_first"]
 
 def test_numbers_and_dates():
     assert number("١٬٢٥٠٫٥") == 1250.5 and number("1.250,50 ج.م") == 1250.5 and number("EGP 1,250") == 1250

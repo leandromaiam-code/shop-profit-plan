@@ -9,15 +9,16 @@ Honey is losing money.
 You pay 120 for a jar and sell it at 100.
 
 This week: sell it at 135. Any sale at that price is better than today.
-Next week: if it sells, keep going up to 140. If not, ask the supplier
-for 80 again, or stop buying it.
+Next week: if it sells, go up to 140. If not, ask the supplier for 80 again.
 
 Why it matters: honey used to leave you 250 a week. Now it takes out 245.
 
-Do you sell it cheap on purpose, to bring people in?
+Do people who buy honey also take other things?
 ```
 
 I can also show you the proof, the other options and the next problem.
+
+The question matters. If honey brings in people who buy more, it can stay on the shelf with little left on it. If it does not, and the price and the supplier do not work out, it may be worth leaving it out for a while. The sheet cannot tell which, so the owner decides.
 
 ## When the owner asks for more
 

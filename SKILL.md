@@ -36,7 +36,7 @@ Lead with one action. Keep the proof ready for when they ask.
 
 3. **Write the plan** in the owner's language and currency, using the format below. Translate the headings too, and keep product names as they are in the sheet. If the owner writes in another language, translate the name and put the original once in brackets. If the currency is not known, write the numbers without one. Take every number from the JSON.
 
-4. **Ask at most one question**, at the end of the short answer, and only if the answer would change the action. For a product below cost, that question is usually: "Do you sell it cheap on purpose?" If yes, run again with `--bait`.
+4. **Ask at most one question**, at the end of the short answer, and only if the answer would change the action. For a product below cost, that question is usually: "Do people who buy it also take other things?" If the owner says it is cheap on purpose, run again with `--bait`.
 
 ## Price, cost or volume?
 
@@ -52,7 +52,7 @@ Price, cost and volume are three roads to the same goal. Each finding brings the
 
 Always say why it is worth the risk, from the same field:
 - `still_better_than_today_if_sales_fall_by_pct`: "even if you sell a third less, you end up with more than today". At 100: "any sale at this price is better than today".
-- `if_it_does_not_sell`: the way out, when the customer does not accept the price and the supplier does not lower the cost.
+- `if_it_does_not_sell`: what to decide together with the owner, and what to ask first.
 
 What the sheet cannot show is how customers will react. So the action is the best bet with this data, checked after one week, never a certainty.
 
@@ -65,10 +65,21 @@ What the sheet cannot show is how customers will react. So the action is the bes
 | The shop is under its goal (`contribution.gap_per_week`) | The product chosen by "Order of priority" below | Give the goal in money left per week, then turn it into units or price for that product |
 
 - **Price goes up 5% to 10% at a time**, in `price.steps`. The only bigger jump is the first one: out of the loss and into the first price that earns. Move up one step, watch the sales for a week or two, then decide the next.
-- **Each step comes with its volume goal** (`units_per_week_needed`), the units that bring the same money left as before. "At 258 you need 57 a week, at 284 you need 27." This goes in OPTIONS, so the owner can pick the pair the shop can reach.
+- **Each step comes with its volume goal** (`units_per_week_needed`), the units that bring the same money left as before. "At 260 you need 57 a week, at 285 you need 27." This goes in OPTIONS, so the owner can pick the pair the shop can reach.
 - **A volume goal needs a way to get there.** Name one lever from `references/method.md`: win back old customers, a second item in the basket, a better place on the shelf, a pack. Never answer with a general discount: `extra_units_pct_to_break_even` shows how much more it must sell only to stay level.
 - **If the product is hard to sell at the right price**, improve how it is sold and shown before lowering the price.
 - **Buying cheaper only helps if it sells.** Do not suggest a large purchase to lower the cost of something that is selling less.
+
+## Strong decisions need a premise or a question
+
+Some moves are hard to undo or depend on things the sheet does not show: stop buying or selling a product, change supplier, cut a person or a service, order much less, raise a price far beyond one step. **Never give them as an order.** Use one of these two forms:
+
+- **Premise**: "If people who buy honey do not buy anything else, it may be worth leaving it out for a while."
+- **Question**: "Do people who buy honey also take other things?"
+
+Ask only the question that changes the decision most (`ask_first` brings the candidates), and wait for the answer before recommending. A product that loses money alone can still be worth it for what it brings with it.
+
+A small move that is easy to undo can be recommended directly: one price step for a week, including the first one that takes a product out of the loss (`best_action.to`).
 
 ## Output format
 

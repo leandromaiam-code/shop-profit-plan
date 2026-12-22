@@ -198,7 +198,10 @@ def best_action(f, variable):
                "next_price": after[0] if after else None,
                "also_ask_supplier_for_cost": ways.get("cost", {}).get("back_to_before_at") or ways.get("cost", {}).get("right_at")}
         if kind == "below_cost":
-            out["if_it_does_not_sell"] = "stop buying it: with no sales the loss is zero, which is better than today"
+            out["if_it_does_not_sell"] = {
+                "decide_with_owner": "whether to keep the product, and at what price",
+                "ask_first": ["Do people who buy it also buy other things?", "Is there another supplier, size or brand?",
+                              "How much is already in stock and paid for?", "Is the cost increase temporary?"]}
         return out
     if kind in ("steady_decline", "slowing_down"):
         v = ways["volume"]
@@ -210,7 +213,8 @@ def best_action(f, variable):
         return {"do": "keep_discount_for_bigger_baskets" if paid else "stop_discount", "sell_at": f["usual_price"],
                 "gain_per_week_if_sales_stay": 0 if paid else f["weekly_impact"]}
     if kind == "idle_stock":
-        return {"do": "stop_buying", "until_days_of_stock": 30, "cash_freed": f["cash_stuck"]}
+        return {"do": "check_before_next_order", "days_of_stock": f["days_of_stock"], "cash_stuck": f["cash_stuck"],
+                "ask_first": ["Is it seasonal, or bought for a date that is coming?", "Did the supplier require a minimum order?"]}
 
 
 def contribution(rows, weeks, weeks_available, variable, fixed_monthly, profit, weekly_revenue):
